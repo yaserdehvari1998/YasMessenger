@@ -1,92 +1,139 @@
-//! App-owned MTProto adaptation. Wallet account construction and proof signing
-//! use wallet-engine's public API; no engine internals are imported here.
 
-mod ton_connect;
-
-pub use ton_connect::gram_ton_connect_crypto;
-
-use base64::{Engine as _, engine::general_purpose::STANDARD};
-use ton::{
-    block_tlb::Msg,
-    ton_core::{cell::TonCell, traits::tlb::TLB},
-};
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 
 uniffi::setup_scaffolding!();
-wallet_engine::uniffi_reexport_scaffolding!();
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
-pub enum GramWalletError {
-    #[error("Invalid Gram Wallet protocol data")]
+pub enum YasWalletError {
+    #[error("Invalid wallet data")]
     InvalidData,
+
+    #[error("Unsupported network")]
+    UnsupportedNetwork,
+
     #[error("{message}")]
-    Protocol { message: String },
+    Wallet { message: String },
 }
 
-type Result<T> = std::result::Result<T, GramWalletError>;
+type Result<T> = std::result::Result<T, YasWalletError>;
 
-fn checked<T, E>(value: std::result::Result<T, E>) -> Result<T> {
-    value.map_err(|_| GramWalletError::InvalidData)
+#[derive(Debug, Clone, Copy, uniffi::Enum)]
+pub enum YasWalletNetwork {
+    TronTrc20,
+    EthereumErc20,
 }
 
-/// Validates the single-root BoC envelope before passing untrusted cells to the wallet.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct YasWalletAccount {
+    pub address: String,
+    pub network: YasWalletNetwork,
+    pub currency: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct YasWalletBalance {
+    pub amount: String,
+    pub currency: String,
+    pub network: YasWalletNetwork,
+}
+
+fn validate_address(address: &str, network: YasWalletNetwork) -> bool {
+    match network {
+        YasWalletNetwork::TronTrc20 => {
+            address.starts_with('T')
+                && address.len() == 34
+                && bs58::decode(address).into_vec().is_ok()
+        }
+        YasWalletNetwork::EthereumErc20 => {
+            address.starts_with("0x")
+                && address.len() == 42
+                && address[2..].chars().all(|c| c.is_ascii_hexdigit())
+        }
+    }
+}
+
+/// Validates a wallet address for the selected network.
 #[uniffi::export]
-pub fn is_valid_cell_boc(boc: String) -> bool {
-    ton_connect_core::CellBoc::try_from(boc).is_ok()
+pub fn is_valid_wallet_address(
+    address: String,
+    network: YasWalletNetwork,
+) -> bool {
+    validate_address(&address, network)
 }
 
-/// Hash of the message body, as used by the MTProto transaction matcher.
-/// This deliberately differs from the hash of the complete external message.
+/// Encodes transaction data using standard Base64.
 #[uniffi::export]
-pub fn message_body_hash(boc: String) -> Result<String> {
-    let message = checked(Msg::<TonCell>::from_boc(checked(STANDARD.decode(boc))?))?;
-    Ok(STANDARD.encode(checked(message.body.value.cell_hash())?.as_slice()))
+pub fn encode_transaction_data(data: Vec<u8>) -> String {
+    STANDARD.encode(data)
+}
+
+/// Decodes transaction data.
+#[uniffi::export]
+pub fn decode_transaction_data(data: String) -> Result<Vec<u8>> {
+    STANDARD
+        .decode(data)
+        .map_err(|_| YasWalletError::InvalidData)
+}
+
+/// Returns the supported stablecoin symbol.
+#[uniffi::export]
+pub fn wallet_currency() -> String {
+    "USDT".to_owned()
+}
+
+/// Returns the supported wallet networks.
+#[uniffi::export]
+pub fn supported_wallet_networks() -> Vec<YasWalletNetwork> {
+    vec![
+        YasWalletNetwork::TronTrc20,
+        YasWalletNetwork::EthereumErc20,
+    ]
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ton::{
-        block_tlb::{CommonMsgInfo, CommonMsgInfoExtIn, CommonMsgInfoInt},
-        ton_core::types::{
-            TonAddress,
-            tlb_core::{EitherRefLayout, MsgAddressExt, TLBCoins, TLBEitherRef},
-        },
-    };
 
     #[test]
-    fn hashes_body_for_both_delivery_forms_and_cell_layouts() {
-        let address: TonAddress =
-            "0:1111111111111111111111111111111111111111111111111111111111111111"
-                .parse()
-                .unwrap();
-        let mut body = TonCell::builder();
-        body.write_bits([0x12, 0x34], 16).unwrap();
-        let body = body.build().unwrap();
-        let expected = STANDARD.encode(body.cell_hash().unwrap().as_slice());
-        let external = CommonMsgInfo::ExtIn(CommonMsgInfoExtIn {
-            src: MsgAddressExt::NONE,
-            dst: address.to_msg_address_int(),
-            import_fee: TLBCoins::ZERO,
-        });
-        let internal = CommonMsgInfo::Int(CommonMsgInfoInt::new(
-            address.to_msg_address(),
-            TLBCoins::ZERO,
+    fn supports_both_networks() {
+        let networks = supported_wallet_networks();
+
+        assert_eq!(networks.len(), 2);
+        assert!(matches!(networks[0], YasWalletNetwork::TronTrc20));
+        assert!(matches!(networks[1], YasWalletNetwork::EthereumErc20));
+    }
+
+    #[test]
+    fn validates_ethereum_address_format() {
+        let address =
+            "0x1111111111111111111111111111111111111111".to_owned();
+
+        assert!(is_valid_wallet_address(
+            address,
+            YasWalletNetwork::EthereumErc20
         ));
-        for info in [external, internal] {
-            for layout in [EitherRefLayout::ToRef, EitherRefLayout::ToCell] {
-                let mut message = Msg::new(info.clone(), body.clone());
-                message.body = TLBEitherRef::new_with_layout(body.clone(), layout);
-                assert_eq!(
-                    message_body_hash(STANDARD.encode(message.to_boc().unwrap())).unwrap(),
-                    expected
-                );
-                assert_ne!(
-                    STANDARD.encode(message.to_cell().unwrap().cell_hash().unwrap().as_slice()),
-                    expected
-                );
-            }
-        }
-        assert!(message_body_hash("invalid".to_owned()).is_err());
-        assert!(message_body_hash(STANDARD.encode(body.to_boc().unwrap())).is_err());
+    }
+
+    #[test]
+    fn rejects_invalid_addresses() {
+        assert!(!is_valid_wallet_address(
+            "invalid".to_owned(),
+            YasWalletNetwork::TronTrc20
+        ));
+
+        assert!(!is_valid_wallet_address(
+            "invalid".to_owned(),
+            YasWalletNetwork::EthereumErc20
+        ));
+    }
+
+    #[test]
+    fn encodes_and_decodes_transaction_data() {
+        let original = vec![1, 2, 3, 4];
+
+        let encoded = encode_transaction_data(original.clone());
+        let decoded = decode_transaction_data(encoded).unwrap();
+
+        assert_eq!(original, decoded);
     }
 }
