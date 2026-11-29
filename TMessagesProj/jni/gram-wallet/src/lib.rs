@@ -1,4 +1,6 @@
 
+mod wallet_crypto;
+
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 
 uniffi::setup_scaffolding!();
@@ -15,7 +17,7 @@ pub enum YasWalletError {
     Wallet { message: String },
 }
 
-type Result<T> = std::result::Result<T, YasWalletError>;
+pub type Result<T> = std::result::Result<T, YasWalletError>;
 
 #[derive(Debug, Clone, Copy, uniffi::Enum)]
 pub enum YasWalletNetwork {
@@ -30,49 +32,33 @@ pub struct YasWalletAccount {
     pub currency: String,
 }
 
-#[derive(Debug, Clone, uniffi::Record)]
-pub struct YasWalletBalance {
-    pub amount: String,
-    pub currency: String,
-    pub network: YasWalletNetwork,
+/// Derives a wallet account for the selected network.
+#[uniffi::export]
+pub fn yas_wallet_account(
+    recovery_phrase: String,
+    network: YasWalletNetwork,
+) -> Result<YasWalletAccount> {
+    wallet_crypto::derive_account(&recovery_phrase, network)
 }
 
-fn validate_address(address: &str, network: YasWalletNetwork) -> bool {
-    match network {
-        YasWalletNetwork::TronTrc20 => {
-            address.starts_with('T')
-                && address.len() == 34
-                && bs58::decode(address).into_vec().is_ok()
-        }
-        YasWalletNetwork::EthereumErc20 => {
-            address.starts_with("0x")
-                && address.len() == 42
-                && address[2..].chars().all(|c| c.is_ascii_hexdigit())
-        }
-    }
-}
-
-/// Validates a wallet address for the selected network.
+/// Validates a wallet address, including the TRON checksum.
 #[uniffi::export]
 pub fn is_valid_wallet_address(
     address: String,
     network: YasWalletNetwork,
 ) -> bool {
-    validate_address(&address, network)
+    wallet_crypto::validate_address(&address, network)
 }
 
-/// Encodes transaction data using standard Base64.
+/// Validates an English BIP39 recovery phrase.
 #[uniffi::export]
-pub fn encode_transaction_data(data: Vec<u8>) -> String {
-    STANDARD.encode(data)
-}
-
-/// Decodes transaction data.
-#[uniffi::export]
-pub fn decode_transaction_data(data: String) -> Result<Vec<u8>> {
-    STANDARD
-        .decode(data)
-        .map_err(|_| YasWalletError::InvalidData)
+pub fn yas_validate_recovery_phrase(
+    recovery_phrase: String,
+) -> bool {
+    bip39::Mnemonic::parse_in(
+        bip39::Language::English,
+        recovery_phrase,
+    ).is_ok()
 }
 
 /// Returns the supported stablecoin symbol.
@@ -81,7 +67,7 @@ pub fn wallet_currency() -> String {
     "USDT".to_owned()
 }
 
-/// Returns the supported wallet networks.
+/// Returns the supported networks.
 #[uniffi::export]
 pub fn supported_wallet_networks() -> Vec<YasWalletNetwork> {
     vec![
@@ -90,27 +76,74 @@ pub fn supported_wallet_networks() -> Vec<YasWalletNetwork> {
     ]
 }
 
+/// Encodes transaction data using Base64.
+#[uniffi::export]
+pub fn encode_transaction_data(data: Vec<u8>) -> String {
+    STANDARD.encode(data)
+}
+
+/// Decodes Base64 transaction data.
+#[uniffi::export]
+pub fn decode_transaction_data(data: String) -> Result<Vec<u8>> {
+    STANDARD
+        .decode(data)
+        .map_err(|_| YasWalletError::InvalidData)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const TEST_PHRASE: &str =
+        "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 
     #[test]
     fn supports_both_networks() {
         let networks = supported_wallet_networks();
 
         assert_eq!(networks.len(), 2);
-        assert!(matches!(networks[0], YasWalletNetwork::TronTrc20));
-        assert!(matches!(networks[1], YasWalletNetwork::EthereumErc20));
+        assert!(matches!(
+            networks[0],
+            YasWalletNetwork::TronTrc20
+        ));
+        assert!(matches!(
+            networks[1],
+            YasWalletNetwork::EthereumErc20
+        ));
     }
 
     #[test]
-    fn validates_ethereum_address_format() {
+    fn derives_ethereum_account() {
+        let account = yas_wallet_account(
+            TEST_PHRASE.to_owned(),
+            YasWalletNetwork::EthereumErc20,
+        ).unwrap();
+
+        assert!(account.address.starts_with("0x"));
+        assert_eq!(account.address.len(), 42);
+        assert_eq!(account.currency, "USDT");
+    }
+
+    #[test]
+    fn derives_tron_account() {
+        let account = yas_wallet_account(
+            TEST_PHRASE.to_owned(),
+            YasWalletNetwork::TronTrc20,
+        ).unwrap();
+
+        assert!(account.address.starts_with('T'));
+        assert_eq!(account.address.len(), 34);
+        assert_eq!(account.currency, "USDT");
+    }
+
+    #[test]
+    fn validates_ethereum_address() {
         let address =
-            "0x1111111111111111111111111111111111111111".to_owned();
+            "0x1111111111111111111111111111111111111111";
 
         assert!(is_valid_wallet_address(
-            address,
-            YasWalletNetwork::EthereumErc20
+            address.to_owned(),
+            YasWalletNetwork::EthereumErc20,
         ));
     }
 
@@ -118,12 +151,12 @@ mod tests {
     fn rejects_invalid_addresses() {
         assert!(!is_valid_wallet_address(
             "invalid".to_owned(),
-            YasWalletNetwork::TronTrc20
+            YasWalletNetwork::TronTrc20,
         ));
 
         assert!(!is_valid_wallet_address(
             "invalid".to_owned(),
-            YasWalletNetwork::EthereumErc20
+            YasWalletNetwork::EthereumErc20,
         ));
     }
 
@@ -135,5 +168,12 @@ mod tests {
         let decoded = decode_transaction_data(encoded).unwrap();
 
         assert_eq!(original, decoded);
+    }
+
+    #[test]
+    fn rejects_invalid_recovery_phrase() {
+        assert!(!yas_validate_recovery_phrase(
+            "not a valid recovery phrase".to_owned()
+        ));
     }
 }
