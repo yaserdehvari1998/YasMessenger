@@ -9,8 +9,11 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
+
+      - name: Fill in missing files from upstream
+        run: |
+          git clone --recursive --shallow-submodules --depth 1 https://github.com/DrKLO/Telegram.git /tmp/upstream
+          rsync -a --ignore-existing --exclude=.git /tmp/upstream/ ./
 
       - uses: actions/setup-java@v4
         with:
