@@ -1,5 +1,6 @@
+
 [package]
-name = "gram-wallet"
+name = "yas-wallet"
 version = "0.1.0"
 edition = "2024"
 publish = false
@@ -10,18 +11,18 @@ publish = false
 crate-type = ["rlib", "staticlib", "cdylib"]
 
 [dependencies]
-wallet-engine = { path = "../wallet-engine" }
-ton-connect-core = { path = "../wallet-engine/crates/ton-connect-core" }
-ton = { path = "../wallet-engine/vendor/ton", default-features = false }
-async-trait = "=0.1.89"
 base64 = "=0.22.1"
-futures = "=0.3.31"
+bip39 = "=2.1.0"
+bip32 = { version = "=0.5.3", features = ["secp256k1"] }
+bs58 = "=0.5.1"
 hex = "=0.4.3"
+k256 = { version = "=0.13.4", features = ["ecdsa"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.151"
+sha2 = "=0.10.9"
+sha3 = "=0.10.8"
 thiserror = "=2.0.17"
 uniffi = "=0.32.0"
-url = "=2.5.7"
 zeroize = "=1.9.0"
 
 [profile.release]
