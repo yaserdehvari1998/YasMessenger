@@ -1,4 +1,5 @@
-package org.telegram.tasks
+
+package com.yas.messenger.tasks
 
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
@@ -10,7 +11,7 @@ import java.io.DataOutputStream
 import java.io.File
 import java.io.FileOutputStream
 
-abstract class GenerateStringResourceIdsAssetTask : DefaultTask() {
+abstract class YasGenerateStringResourceIdsAssetTask : DefaultTask() {
 
     @get:InputFile
     abstract val runtimeSymbolList: RegularFileProperty
@@ -26,6 +27,7 @@ abstract class GenerateStringResourceIdsAssetTask : DefaultTask() {
     @TaskAction
     fun generate() {
         val input = runtimeSymbolList.get().asFile
+
         val output = File(
             outputDir.get().asFile,
             "string_resource_ids.bin"
@@ -38,7 +40,7 @@ abstract class GenerateStringResourceIdsAssetTask : DefaultTask() {
         input.forEachLine { line ->
             val parts = line.trim().split(Regex("\\s+"))
 
-            // R.txt:
+            // Android resource symbol format:
             // int string AppName 0x7f120123
             if (parts.size != 4) {
                 return@forEachLine
@@ -49,6 +51,7 @@ abstract class GenerateStringResourceIdsAssetTask : DefaultTask() {
             }
 
             val name = parts[2]
+
             val resId = parts[3]
                 .removePrefix("0x")
                 .toLong(16)
@@ -78,8 +81,8 @@ abstract class GenerateStringResourceIdsAssetTask : DefaultTask() {
         }
 
         println(
-            "Generated ${entries.size} string resource IDs: " +
-                    output.absolutePath
+            "Generated ${entries.size} Yas string resource IDs: " +
+                output.absolutePath
         )
 
         println("Size: ${output.length()} bytes")
