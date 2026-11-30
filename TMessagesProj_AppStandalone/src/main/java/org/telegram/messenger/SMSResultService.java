@@ -1,12 +1,14 @@
-package org.telegram.messenger;
+
+package com.yas.messenger;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-public class SMSResultService extends BroadcastReceiver {
+public class YasSMSResultService extends BroadcastReceiver {
+
     @Override
     public void onReceive(Context context, Intent intent) {
-        SMSJobController.receivedSMSIntent(intent, getResultCode());
+        YasSMSJobController.receivedSMSIntent(intent, getResultCode());
     }
 }
