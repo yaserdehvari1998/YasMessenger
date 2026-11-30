@@ -1,4 +1,4 @@
-package org.telegram.plugin
+package com.yas.messenger.plugin
 
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.AndroidComponentsExtension
@@ -7,25 +7,32 @@ import com.android.build.gradle.internal.res.LinkApplicationAndroidResourcesTask
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.register
-import org.telegram.tasks.GenerateStringResourceIdsAssetTask
-import org.telegram.tasks.GenerateLottieMetadataAssetFileTask
-import org.telegram.tasks.TelegramStringsTask
+import com.yas.messenger.tasks.YasGenerateStringResourceIdsAssetTask
+import com.yas.messenger.tasks.YasGenerateLottieMetadataAssetFileTask
+import com.yas.messenger.tasks.YasStringsTask
 
-class TelegramBuildAppPlugin : Plugin<Project> {
+class YasBuildAppPlugin : Plugin<Project> {
+
     override fun apply(project: Project) {
-        val telegramModule = project.project(":TMessagesProj")
+
+        val yasModule = project.project(":YasMessenger")
+
         val androidComponents =
             project.extensions.findByType(AndroidComponentsExtension::class.java)
-                ?: error("Apply com.android.application/library before org.telegram.build-app-plugin")
+                ?: error(
+                    "Apply com.android.application/library before com.yas.messenger.build-app-plugin"
+                )
 
         androidComponents.onVariants { variant ->
+
             val suffix = variant.name.replaceFirstChar { it.uppercase() }
 
-            val task = project.tasks.register<TelegramStringsTask>(
-                "generate${suffix}TelegramStrings"
+            val task = project.tasks.register<YasStringsTask>(
+                "generate${suffix}YasStrings"
             ) {
+
                 stringsXml.from(
-                    telegramModule.fileTree("src/main/res/values") {
+                    yasModule.fileTree("src/main/res/values") {
                         include("strings.xml")
                     },
                     project.fileTree("src/main/res/values") {
@@ -34,7 +41,7 @@ class TelegramBuildAppPlugin : Plugin<Project> {
                 )
 
                 localizationFiles.from(
-                    telegramModule.fileTree("src/main/res") {
+                    yasModule.fileTree("src/main/res") {
                         include("values-*/strings.xml")
                     },
                     project.fileTree("src/main/res") {
@@ -44,38 +51,40 @@ class TelegramBuildAppPlugin : Plugin<Project> {
 
                 stringsOutputDir.set(
                     project.layout.buildDirectory.dir(
-                        "generated/telegramStrings/${variant.name}/res"
+                        "generated/yasStrings/${variant.name}/res"
                     )
                 )
 
                 assetsOutputDir.set(
                     project.layout.buildDirectory.dir(
-                        "generated/telegramStrings/${variant.name}/assets"
+                        "generated/yasStrings/${variant.name}/assets"
                     )
                 )
 
                 stableIdsFile.set(
                     project.layout.buildDirectory.file(
-                        "generated/telegramStrings/${variant.name}/stable-ids.txt"
+                        "generated/yasStrings/${variant.name}/stable-ids.txt"
                     )
                 )
 
-                resourcePackageName.set((variant as ApplicationVariant).applicationId)
+                resourcePackageName.set(
+                    (variant as ApplicationVariant).applicationId
+                )
             }
 
             variant.sources.res?.addGeneratedSourceDirectory(
                 task,
-                TelegramStringsTask::stringsOutputDir
+                YasStringsTask::stringsOutputDir
             )
 
             variant.sources.assets?.addGeneratedSourceDirectory(
                 task,
-                TelegramStringsTask::assetsOutputDir
+                YasStringsTask::assetsOutputDir
             )
 
             (variant as ApplicationVariant).androidResources.aaptAdditionalParameters.addAll(
-                task.flatMap { telegramStringsTask ->
-                    telegramStringsTask.stableIdsFile.map { stableIdsFile ->
+                task.flatMap { yasStringsTask ->
+                    yasStringsTask.stableIdsFile.map { stableIdsFile ->
                         listOf(
                             "--stable-ids",
                             stableIdsFile.asFile.absolutePath
@@ -84,37 +93,66 @@ class TelegramBuildAppPlugin : Plugin<Project> {
                 }
             )
 
-            project.tasks.withType(LinkApplicationAndroidResourcesTask::class.java).configureEach {
-                if (name == "process${suffix}Resources") {
-                    dependsOn(task)
+            project.tasks
+                .withType(LinkApplicationAndroidResourcesTask::class.java)
+                .configureEach {
 
-                    doFirst {
-                        println("=== $path ===")
-                        println("AAPT additional parameters:")
-                        aaptAdditionalParameters.get().forEach {
-                            println("  $it")
+                    if (name == "process${suffix}Resources") {
+                        dependsOn(task)
+
+                        doFirst {
+                            println("=== $path ===")
+                            println("AAPT additional parameters:")
+
+                            aaptAdditionalParameters.get().forEach {
+                                println("  $it")
+                            }
                         }
                     }
                 }
-            }
         }
 
         androidComponents.onVariants { variant ->
+
             val suffix = variant.name.replaceFirstChar { it.uppercase() }
-            val task = project.tasks.register<GenerateStringResourceIdsAssetTask>("generate${suffix}StringResourceIdsAsset") {
-                runtimeSymbolList.set(variant.artifacts.get(SingleArtifact.RUNTIME_SYMBOL_LIST))
-                outputDir.set(project.layout.buildDirectory.dir("generated/stringResourceIds/${variant.name}/assets"))
-            }
-            variant.sources.assets?.addGeneratedSourceDirectory(task, GenerateStringResourceIdsAssetTask::outputDir)
+
+            val task =
+                project.tasks.register<YasGenerateStringResourceIdsAssetTask>(
+                    "generate${suffix}YasStringResourceIdsAsset"
+                ) {
+
+                    runtimeSymbolList.set(
+                        variant.artifacts.get(SingleArtifact.RUNTIME_SYMBOL_LIST)
+                    )
+
+                    outputDir.set(
+                        project.layout.buildDirectory.dir(
+                            "generated/yasStringResourceIds/${variant.name}/assets"
+                        )
+                    )
+                }
+
+            variant.sources.assets?.addGeneratedSourceDirectory(
+                task,
+                YasGenerateStringResourceIdsAssetTask::outputDir
+            )
         }
 
         androidComponents.onVariants { variant ->
+
             val suffix = variant.name.replaceFirstChar { it.uppercase() }
-            val lottieTask = project.tasks.register<GenerateLottieMetadataAssetFileTask>("generate${suffix}LottieMeta") {
-                runtimeSymbolList.set(variant.artifacts.get(SingleArtifact.RUNTIME_SYMBOL_LIST))
-                variant.sources.res?.all?.let { layers ->
+
+            val lottieTask =
+                project.tasks.register<YasGenerateLottieMetadataAssetFileTask>(
+                    "generate${suffix}YasLottieMeta"
+                ) {
+
+                    runtimeSymbolList.set(
+                        variant.artifacts.get(SingleArtifact.RUNTIME_SYMBOL_LIST)
+                    )
+
                     rawResourceDirs.from(
-                        telegramModule.fileTree("src/main/res") {
+                        yasModule.fileTree("src/main/res") {
                             include("raw*/*.json")
                         },
                         project.fileTree("src/main/res") {
@@ -122,9 +160,11 @@ class TelegramBuildAppPlugin : Plugin<Project> {
                         }
                     )
                 }
-            }
 
-            variant.sources.assets?.addGeneratedSourceDirectory(lottieTask, GenerateLottieMetadataAssetFileTask::outputDir)
+            variant.sources.assets?.addGeneratedSourceDirectory(
+                lottieTask,
+                YasGenerateLottieMetadataAssetFileTask::outputDir
+            )
         }
     }
 }
