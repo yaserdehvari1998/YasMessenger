@@ -1,7 +1,8 @@
-package org.telegram.tlrpc
 
-import org.telegram.tlrpc.models.*
-import org.telegram.tlrpc.schema.TlSchemaParamType
+package com.yas.messenger.tlrpc
+
+import com.yas.messenger.tlrpc.models.*
+import com.yas.messenger.tlrpc.schema.TlSchemaParamType
 
 object SchemeTlValidator {
     fun validate(scheme: TlScheme): TlSchemeWithMeta {
@@ -27,7 +28,6 @@ object SchemeTlValidator {
             isValid = isValid,
             dependenciesDirect = dependenciesDirect,
             dependenciesTransitive = dependenciesTransitive,
-
             constructorsByName = scheme.constructors2.associateBy { it.key.name },
             methodsByName = scheme.methods2.associateBy { it.key.name.predicate }
         )
