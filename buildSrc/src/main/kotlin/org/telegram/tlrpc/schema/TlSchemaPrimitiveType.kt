@@ -1,3 +1,10 @@
-package org.telegram.tlrpc.schema
+package com.yas.messenger.tlrpc.schema
 
-enum class TlSchemaPrimitiveType { INT, LONG, DOUBLE, STRING, BYTES, INT256 }
+enum class TlSchemaPrimitiveType {
+    INT,
+    LONG,
+    DOUBLE,
+    STRING,
+    BYTES,
+    INT256
+}
