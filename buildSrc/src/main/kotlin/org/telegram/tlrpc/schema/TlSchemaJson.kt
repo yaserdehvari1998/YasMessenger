@@ -1,4 +1,5 @@
-package org.telegram.tlrpc.schema
+
+package com.yas.messenger.tlrpc.schema
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
@@ -35,7 +36,7 @@ data class TlSchemaJson(
 
         @Json(name = "layer")
         override val layer: Int? = null
-    ): JsonTlObject()
+    ) : JsonTlObject()
 
     @JsonClass(generateAdapter = true)
     data class JsonTlConstructor(
@@ -53,7 +54,7 @@ data class TlSchemaJson(
 
         @Json(name = "layer")
         override val layer: Int? = null
-    ): JsonTlObject()
+    ) : JsonTlObject()
 
     @JsonClass(generateAdapter = true)
     data class JsonTlConstructorParam(
