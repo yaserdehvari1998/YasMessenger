@@ -1,4 +1,5 @@
-package org.telegram.tlrpc.models
+
+package com.yas.messenger.tlrpc.models
 
 data class Rules(
     val databaseTypes: Set<String>,
