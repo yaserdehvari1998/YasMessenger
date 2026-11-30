@@ -1,8 +1,9 @@
-package org.telegram.tlrpc.models
+
+package com.yas.messenger.tlrpc.models
 
 import com.example.GenerateSchemeTask
-import org.telegram.tlrpc.schema.TlSchemaParamType
-import org.telegram.tlrpc.schema.TlSchemaJson
+import com.yas.messenger.tlrpc.schema.TlSchemaParamType
+import com.yas.messenger.tlrpc.schema.TlSchemaJson
 
 data class TlSchemeAllLayers(
     val schemes: List<TlSchemeWithMeta>,
@@ -22,7 +23,7 @@ data class TlSchemeAllLayers(
     ).toSet()
 }
 
-data class TlSchemeVersion (
+data class TlSchemeVersion(
     val layer: Int,
     val minor: Int,
 )
@@ -45,22 +46,19 @@ data class TlScheme(
     val methods2: List<TlObject>
 )
 
-
-
-/**/
-
 data class TlObjectWithLayer(
     val tl: TlObject,
     val layerFirst: Int,
     val layerLast: Int,
 ) {
-    val codegenDataClassName: String get() {
-        var predicteClassName = "TL_${tl.key.name.predicateName}"
-        if (layerLast != GenerateSchemeTask.LAYER) {
-            predicteClassName += "_layer${layerLast}"
+    val codegenDataClassName: String
+        get() {
+            var predicteClassName = "TL_${tl.key.name.predicateName}"
+            if (layerLast != GenerateSchemeTask.LAYER) {
+                predicteClassName += "_layer${layerLast}"
+            }
+            return predicteClassName
         }
-        return predicteClassName
-    }
 }
 
 data class TlObject(
@@ -80,14 +78,12 @@ data class TlTypeKey(
     val name: TlTypeName,
     val constructorId: UInt,
 ) {
-
     override fun toString(): String {
-        return name.predicate + "#" + constructorId.toString(16).padStart(8, '0') + " = " + name.type
+        return name.predicate + "#" +
+            constructorId.toString(16).padStart(8, '0') +
+            " = " + name.type
     }
 }
-
-/**/
-
 
 data class TlParamOptionalKey(
     val flags: String,
@@ -121,7 +117,12 @@ data class TlParams(
     val isEmpty = list.isEmpty()
     val multiFlags = multiFlagsAll
 
-    val singleParamWithTrueFlag = multiFlags.filterValues { params -> params.count { it.type is TlSchemaParamType.Flag.True } == 1 && params.size == 2 }
-    val multiParamsInOneFlag = multiFlags.filterKeys { !singleParamWithTrueFlag.containsKey(it) }
-}
+    val singleParamWithTrueFlag = multiFlags.filterValues {
+        params ->
+        params.count { it.type is TlSchemaParamType.Flag.True } == 1 &&
+            params.size == 2
+    }
 
+    val multiParamsInOneFlag =
+        multiFlags.filterKeys { !singleParamWithTrueFlag.containsKey(it) }
+}
