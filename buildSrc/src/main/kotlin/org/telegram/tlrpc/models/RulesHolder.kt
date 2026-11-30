@@ -1,4 +1,5 @@
-package org.telegram.tlrpc.models
+
+package com.yas.messenger.tlrpc.models
 
 object RulesHolder {
     val rules = Rules(
