@@ -1,4 +1,5 @@
-package org.telegram.tasks
+
+package com.yas.messenger.tasks
 
 import groovy.util.Node
 import groovy.util.NodeList
@@ -22,7 +23,7 @@ import java.io.OutputStream
 import java.nio.charset.StandardCharsets
 
 @CacheableTask
-abstract class TelegramStringsTask : DefaultTask() {
+abstract class YasStringsTask : DefaultTask() {
 
     companion object {
         private val GENERATED_EXCLUSIONS = setOf(
@@ -68,8 +69,6 @@ abstract class TelegramStringsTask : DefaultTask() {
         assetsDir.mkdirs()
         stableIds.parentFile.mkdirs()
 
-        // Remove the location used by the previous task version, otherwise an
-        // old stable-ids.txt could remain inside the generated res directory.
         stringsDir.resolve("stable-ids.txt").delete()
 
         val pluralForms = sortedSetOf(
@@ -81,31 +80,19 @@ abstract class TelegramStringsTask : DefaultTask() {
             "other"
         )
 
-        // The plugin runs on the application now, so the default localization
-        // is composed from two values/strings.xml files.
         val defaultLocalizationFiles = stringsXml.files.toList()
-
-
-        // Union of all string resources defined in all localizations.
         val allStrings = sortedSetOf<String>()
 
         for (file in defaultLocalizationFiles) {
-            collectStrings(
-                file = file,
-                destination = allStrings
-            )
+            collectStrings(file, allStrings)
         }
 
         val localizationInputFiles = localizationFiles.files.toList()
 
         for (file in localizationInputFiles) {
-            collectStrings(
-                file = file,
-                destination = allStrings
-            )
+            collectStrings(file, allStrings)
         }
 
-        // plural key -> forms that exist in at least one localization.
         val foundPlurals = HashMap<String, MutableSet<String>>()
 
         for (name in allStrings) {
@@ -128,25 +115,18 @@ abstract class TelegramStringsTask : DefaultTask() {
                 .add(suffix)
         }
 
-        // Add synthetic plural roots.
         for ((key, forms) in foundPlurals) {
             allStrings.add(key)
 
-
-            // Add missing plural forms.
             for (form in pluralForms) {
                 if (!forms.contains(form)) {
-                    //  allStrings.add("${key}_${form}")
+                    // Missing plural forms are intentionally not generated.
                 }
             }
-
         }
 
-        // Build the final hash namespace and fail on collisions.
         val hashesByName = buildHashes(allStrings)
 
-        // Declare the entire string namespace in generated.xml and force-discard
-        // the same generated placeholders from resource shrinker's safe-mode heuristics.
         generateResourceShrinkerRules(
             stringsDir = stringsDir,
             strings = allStrings
@@ -155,7 +135,7 @@ abstract class TelegramStringsTask : DefaultTask() {
         generateStableIds(
             outputFile = stableIds,
             strings = allStrings,
-            resourcePackageName.get()
+            packageName = resourcePackageName.get()
         )
 
         generateLocalizations(
@@ -188,7 +168,6 @@ abstract class TelegramStringsTask : DefaultTask() {
 
         for (name in allStrings) {
             val hash = name.hashCode()
-
             val previous = namesByHash.put(hash, name)
 
             if (previous != null && previous != name) {
@@ -229,7 +208,7 @@ abstract class TelegramStringsTask : DefaultTask() {
         if (stableStrings.size > 0x10000) {
             error(
                 "Too many stable string resources: ${stableStrings.size}. " +
-                        "A single Android resource type supports at most 65536 entry IDs."
+                    "A single Android resource type supports at most 65536 entry IDs."
             )
         }
 
@@ -238,6 +217,7 @@ abstract class TelegramStringsTask : DefaultTask() {
             .use { output ->
                 for ((index, name) in stableStrings.withIndex()) {
                     val resId = STRING_RESOURCE_ID_BASE - index
+
                     output.append(packageName)
                     output.append(":string/")
                     output.append(name)
@@ -277,15 +257,13 @@ abstract class TelegramStringsTask : DefaultTask() {
         localizationInputFiles: List<File>,
         hashesByName: Map<String, Int>
     ): Map<String, String> {
-        assetsDir
-            .listFiles { file ->
-                file.isFile && file.name.startsWith("localization_")
+        assetsDir.listFiles { file ->
+            file.isFile && file.name.startsWith("localization_")
+        }?.forEach { file ->
+            if (!file.delete()) {
+                error("Unable to delete old localization asset: ${file.absolutePath}")
             }
-            ?.forEach { file ->
-                if (!file.delete()) {
-                    error("Unable to delete old localization asset: ${file.absolutePath}")
-                }
-            }
+        }
 
         val localizations = sortedMapOf<String, String>()
         val tagsByAssetName = HashMap<String, String>()
@@ -294,14 +272,16 @@ abstract class TelegramStringsTask : DefaultTask() {
             val assetName = getLocalizationAssetName(languageTag)
 
             val previousTag = tagsByAssetName.put(assetName, languageTag)
+
             if (previousTag != null && previousTag != languageTag) {
                 error(
                     "Localization asset name collision: " +
-                            "\"$previousTag\" and \"$languageTag\" -> $assetName"
+                        "\"$previousTag\" and \"$languageTag\" -> $assetName"
                 )
             }
 
             val previousAsset = localizations.put(languageTag, assetName)
+
             if (previousAsset != null) {
                 error("Duplicate localization language tag: $languageTag")
             }
@@ -359,10 +339,9 @@ abstract class TelegramStringsTask : DefaultTask() {
                 val hash = hashesByName[name]
                     ?: error(
                         "Internal error: string is missing from merged namespace: " +
-                                "R.string.$name in ${inputFile.absolutePath}"
+                            "R.string.$name in ${inputFile.absolutePath}"
                     )
 
-                // Same semantics as an overlay: a later strings.xml wins.
                 entriesByName[name] = LocalizationEntry(
                     name = name,
                     hash = hash,
@@ -381,6 +360,7 @@ abstract class TelegramStringsTask : DefaultTask() {
 
             for (entry in entries) {
                 writeInt32(output, entry.hash)
+
                 writeString(
                     output = output,
                     value = entry.value,
@@ -412,8 +392,8 @@ abstract class TelegramStringsTask : DefaultTask() {
         if (length >= 1 shl 24) {
             error(
                 "Localization string is too long: " +
-                        "R.string.$name in ${inputFiles.joinToString { it.absolutePath }}: " +
-                        "$length UTF-8 bytes"
+                    "R.string.$name in ${inputFiles.joinToString { it.absolutePath }}: " +
+                    "$length UTF-8 bytes"
             )
         }
 
@@ -427,7 +407,6 @@ abstract class TelegramStringsTask : DefaultTask() {
             output.write(length and 0xFF)
             output.write((length shr 8) and 0xFF)
             output.write((length shr 16) and 0xFF)
-
             headerSize = 4
         }
 
@@ -503,9 +482,9 @@ abstract class TelegramStringsTask : DefaultTask() {
         val unsigned = hash.toLong() and 0xFFFFFFFFL
 
         return "0x" +
-                unsigned
-                    .toString(16)
-                    .uppercase()
-                    .padStart(8, '0')
+            unsigned
+                .toString(16)
+                .uppercase()
+                .padStart(8, '0')
     }
 }
