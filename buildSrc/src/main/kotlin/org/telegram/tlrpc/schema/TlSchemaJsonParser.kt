@@ -1,4 +1,5 @@
-package org.telegram.tlrpc.schema
+
+package com.yas.messenger.tlrpc.schema
 
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
@@ -7,7 +8,9 @@ import java.nio.charset.Charset
 
 object TlSchemaJsonParser {
     private val moshi by lazy {
-        Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
+        Moshi.Builder()
+            .add(KotlinJsonAdapterFactory())
+            .build()
     }
 
     private val adapter by lazy {
@@ -18,9 +21,10 @@ object TlSchemaJsonParser {
         return adapter.fromJson(json)!!
     }
 
-
     fun parse(file: File): TlSchema {
-        return TlSchema.from(parse(file.readText(charset = Charset.defaultCharset())))
+        return TlSchema.from(
+            parse(file.readText(charset = Charset.defaultCharset()))
+        )
     }
 
     fun parse(directory: File, layer: Int): TlSchemaFull {
@@ -30,7 +34,7 @@ object TlSchemaJsonParser {
         val history = mutableMapOf<Int, TlSchema>()
 
         for (i in 1 until layer) {
-            history.put(i,parse(File(directory, "$i.json")))
+            history.put(i, parse(File(directory, "$i.json")))
         }
 
         return TlSchemaFull(
@@ -40,5 +44,4 @@ object TlSchemaJsonParser {
             layer = layer
         )
     }
-
 }
