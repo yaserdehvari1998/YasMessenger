@@ -1,4 +1,5 @@
-package org.telegram.tlrpc.schema
+
+package com.yas.messenger.tlrpc.schema
 
 data class TlSchemaObject(
     val magic: UInt,
@@ -11,10 +12,17 @@ data class TlSchemaObject(
         fun from(json: TlSchemaJson.JsonTlObject): TlSchemaObject {
             val magic = Integer.parseInt(json.magic).toUInt()
 
-            val flags = json.params.filter { it.type == "#" }.map { it.name }.toSet()
-            val params = json.params.map { it -> TlSchemaParam(
-                name = it.name,
-                type = TlSchemaParamType.parse(flags, it.type))
+            val flags = json.params
+                .filter { it.type == "#" }
+                .map { it.name }
+                .toSet()
+
+            val params = json.params.map {
+                param ->
+                TlSchemaParam(
+                    name = param.name,
+                    type = TlSchemaParamType.parse(flags, param.type)
+                )
             }
 
             return TlSchemaObject(
