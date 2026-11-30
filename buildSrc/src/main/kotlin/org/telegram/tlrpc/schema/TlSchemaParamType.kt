@@ -1,17 +1,20 @@
-package org.telegram.tlrpc.schema
+
+package com.yas.messenger.tlrpc.schema
 
 sealed class TlSchemaParamType {
 
-    sealed class Primary: TlSchemaParamType() {
-        data class Primitive(val type: TlSchemaPrimitiveType): Primary()
+    sealed class Primary : TlSchemaParamType() {
+        data class Primitive(
+            val type: TlSchemaPrimitiveType
+        ) : Primary()
 
         data class Vector(
             val type: Primary
-        ): Primary()
+        ) : Primary()
 
         data class Object(
             val name: String,
-            // bare type (`agent.settings`): name is the boxed type, this is the constructor predicate
+            // Bare type: name is the boxed type, this is the constructor predicate.
             val bareConstructor: String? = null
         ) : Primary()
 
@@ -20,24 +23,27 @@ sealed class TlSchemaParamType {
 
     data object Flags : TlSchemaParamType()
 
-    sealed class Flag: TlSchemaParamType() {
+    sealed class Flag : TlSchemaParamType() {
         abstract val flag: String
         abstract val num: Int
 
         data class True(
             override val flag: String,
             override val num: Int
-        ): Flag()
+        ) : Flag()
 
         data class Optional(
             val type: Primary,
             override val flag: String,
             override val num: Int
-        ): Flag()
+        ) : Flag()
     }
 
     companion object {
-        fun parse(flags: Set<String>, typeName: String): TlSchemaParamType {
+        fun parse(
+            flags: Set<String>,
+            typeName: String
+        ): TlSchemaParamType {
             if (typeName == "#") {
                 return Flags
             }
@@ -73,13 +79,19 @@ sealed class TlSchemaParamType {
             for (flag in flags) {
                 if (typeName.startsWith(flag)) {
                     if (typeName[flag.length] == '.') {
+                        val questionIndex =
+                            typeName.indexOf('?', startIndex = flag.length)
+
                         val flagTypeName = typeName.substring(
-                            startIndex = typeName.indexOf('?', startIndex = flag.length) + 1
+                            startIndex = questionIndex + 1
                         )
-                        val flagNumber = Integer.parseInt(typeName.substring(
-                            startIndex = flag.length + 1,
-                            endIndex = typeName.indexOf('?', startIndex = flag.length)
-                        ))
+
+                        val flagNumber = Integer.parseInt(
+                            typeName.substring(
+                                startIndex = flag.length + 1,
+                                endIndex = questionIndex
+                            )
+                        )
 
                         return if (flagTypeName == "true") {
                             Flag.True(
@@ -97,10 +109,16 @@ sealed class TlSchemaParamType {
                 }
             }
 
-            if (typeName.startsWith("Vector") or typeName.startsWith("vector")) {
-                return Primary.Vector(type = parse(flags,
-                    typeName.substring(startIndex = 7, endIndex = typeName.length - 1)
-                ) as Primary)
+            if (typeName.startsWith("Vector") || typeName.startsWith("vector")) {
+                return Primary.Vector(
+                    type = parse(
+                        flags,
+                        typeName.substring(
+                            startIndex = 7,
+                            endIndex = typeName.length - 1
+                        )
+                    ) as Primary
+                )
             }
 
             return Primary.Object(typeName)
