@@ -1,6 +1,6 @@
-package org.telegram.tlrpc.models
+package com.yas.messenger.tlrpc.models
 
-import org.telegram.tlrpc.schema.TlSchemaParamType
+import com.yas.messenger.tlrpc.schema.TlSchemaParamType
 
 data class TlSchemeChangelog(
     val constructors: List<TlConstructorChangelog>,
@@ -13,18 +13,18 @@ sealed class TlParamChangelog {
     data class Added(
         override val name: String,
         val newType: TlSchemaParamType,
-    ): TlParamChangelog()
+    ) : TlParamChangelog()
 
     data class Removed(
         override val name: String,
         val oldType: TlSchemaParamType,
-    ): TlParamChangelog()
+    ) : TlParamChangelog()
 
     data class Changed(
         override val name: String,
         val oldType: TlSchemaParamType,
         val newType: TlSchemaParamType,
-    ): TlParamChangelog()
+    ) : TlParamChangelog()
 }
 
 sealed class TlMethodChangelog {
@@ -32,16 +32,16 @@ sealed class TlMethodChangelog {
 
     data class Added(
         override val method: String,
-    ): TlMethodChangelog()
+    ) : TlMethodChangelog()
 
     data class Removed(
         override val method: String,
-    ): TlMethodChangelog()
+    ) : TlMethodChangelog()
 
     data class Changed(
         override val method: String,
         val changelog: List<TlParamChangelog>,
-    ): TlMethodChangelog()
+    ) : TlMethodChangelog()
 }
 
 sealed class TlConstructorChangelog {
@@ -49,14 +49,14 @@ sealed class TlConstructorChangelog {
 
     data class Added(
         override val constructor: TlTypeName
-    ): TlConstructorChangelog()
+    ) : TlConstructorChangelog()
 
     data class Removed(
         override val constructor: TlTypeName
-    ): TlConstructorChangelog()
+    ) : TlConstructorChangelog()
 
     data class Changed(
         override val constructor: TlTypeName,
         val changelog: List<TlParamChangelog>
-    ): TlConstructorChangelog()
+    ) : TlConstructorChangelog()
 }
