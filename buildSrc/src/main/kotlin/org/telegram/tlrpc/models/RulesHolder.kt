@@ -1,5 +1,4 @@
 package com.yas.messenger.tlrpc.models
-
 object RulesHolder {
     val rules = Rules(
         databaseTypes = setOf(
